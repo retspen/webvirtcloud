@@ -161,17 +161,17 @@ PORTS_DOM_CAPS = {"domain": "kvm", "os_support": "no", "cpu_modes": ["host-model
             "disk_bus": ["virtio", "sata", "scsi"]}
 
 
-def defined_controllers(machine):
+def defined_controllers(machine, arch="x86_64", add_input="None", controller="pci"):
     conn = wvmCreate.__new__(wvmCreate)
     conn.wvm = MagicMock()
     with patch.object(wvmCreate, "get_capabilities", return_value={"features": []}), \
             patch.object(wvmCreate, "get_dom_capabilities", return_value=PORTS_DOM_CAPS):
         conn.create_instance(name="vm-1", memory=512, vcpu=1, vcpu_mode="host-model",
-                             uuid="00000000-0000-4000-8000-0000000000c2", arch="x86_64", machine=machine,
+                             uuid="00000000-0000-4000-8000-0000000000c2", arch=arch, machine=machine,
                              firmware="BIOS", volumes=[], networks="default", nwfilter="", virtio=True,
-                             listener_addr="0.0.0.0", add_cdrom="None", add_input="None")
+                             listener_addr="0.0.0.0", add_cdrom="None", add_input=add_input)
     domain = etree.fromstring(conn.wvm.defineXML.call_args.args[0])
-    return [c.get("model") for c in domain.findall("devices/controller[@type='pci']")]
+    return [c.get("model") for c in domain.findall(f"devices/controller[@type='{controller}']")]
 
 
 class NewVmPortsTests(SimpleTestCase):
@@ -181,6 +181,26 @@ class NewVmPortsTests(SimpleTestCase):
 
     def test_a_pc_vm_has_none_its_pci_bus_has_slots(self):
         self.assertEqual(defined_controllers("pc-i440fx-rhel7.6.0"), [])
+
+    def test_a_new_arm_virt_vm_has_spare_root_ports(self):
+        self.assertEqual(defined_controllers("virt", "aarch64"), ["pcie-root"] + ["pcie-root-port"] * PCIE_ROOT_PORTS)
+
+
+class NewVmUsbTests(SimpleTestCase):
+    def test_a_virt_vm_with_usb_inputs_gets_a_usb_controller(self):
+        # libvirt adds none to the virt machine and refuses USB devices without one
+        for add_input in ("default", "usb"):
+            with self.subTest(add_input):
+                self.assertEqual(defined_controllers("virt", "aarch64", add_input, "usb"), ["qemu-xhci"])
+
+    def test_other_inputs_and_machines_leave_the_usb_controller_to_libvirt(self):
+        self.assertEqual(defined_controllers("virt", "aarch64", "virtio", "usb"), [])
+        self.assertEqual(defined_controllers("virt", "aarch64", "None", "usb"), [])
+        self.assertEqual(defined_controllers("pc-q35-rhel10.2.0", "x86_64", "default", "usb"), [])
+        # a versioned ARM virt is virt; PowerPC's virtex board and m68k's virt (no PCI) are not
+        self.assertEqual(defined_controllers("virt-10.1", "aarch64", "default", "usb"), ["qemu-xhci"])
+        self.assertEqual(defined_controllers("virtex-ml507", "ppc", "default", "usb"), [])
+        self.assertEqual(defined_controllers("virt", "m68k", "default"), [])
 
 
 class NewVmTextTests(SimpleTestCase):

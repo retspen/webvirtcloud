@@ -216,6 +216,25 @@ class CreateInstanceViewTests(TestCase):
         response = self.client.get(reverse("instances:create_instance", args=[compute.id, "x86_64", "q35"]))
         self.assertContains(response, "This host has no network for the VM: add one on its Networks page.")
 
+    @patch("instances.views.wvmCreate")
+    def test_a_virt_vm_is_offered_virtio_video(self, connection_class):
+        # the virt machine's firmware draws only on virtio-gpu; q35 keeps the Settings default
+        self.client.force_login(get_user_model().objects.create_superuser("video-admin", "video@example.com", "pw"))
+        compute = Compute.objects.create(name="video-compute", hostname="localhost", type=4, login="", password="")
+        conn = connection_class.return_value
+        conn.get_storages.return_value = ["default"]
+        conn.get_networks.return_value = ["default"]
+        conn.get_nwfilters.return_value = []
+        conn.get_cache_modes.return_value = {}
+        conn.get_dom_capabilities.return_value = {"cpu_modes": ["maximum"]}
+        conn.get_firmwares.return_value = ["UEFI"]
+        conn.get_tpm_model.return_value = None
+        conn.get_video_models.return_value = ["vga", "virtio"]
+        for arch, machine, video in (("aarch64", "virt", "virtio"), ("x86_64", "q35", "vga")):
+            with self.subTest(machine):
+                response = self.client.get(reverse("instances:create_instance", args=[compute.id, arch, machine]))
+                self.assertEqual(response.context["vm_form"]["video"].value(), video)
+
 
 class NicMacsTestCase(SimpleTestCase):
     def test_macs_follow_the_networks(self):

@@ -68,7 +68,7 @@ from vrtManager.interface import wvmInterface
 from vrtManager.nodedevs import (check_hostdevs, device_names, hostdev_problems, hostdev_users, managed_pci,
                                  node_devices, pci_problems, usb_unmatched)
 from vrtManager.storage import rbd_source_children, wvmStorage
-from vrtManager.util import randomPasswd
+from vrtManager.util import is_arm_virt, randomPasswd
 
 from instances.models import Instance
 from instances.templatetags.vm_states import disk_seen
@@ -2993,7 +2993,9 @@ def create_instance(request, compute_id, arch, machine):
 
         default_firmware = app_settings.INSTANCE_FIRMWARE_DEFAULT_TYPE
         default_cpu_mode = app_settings.INSTANCE_CPU_DEFAULT_MODE
-        default_video = app_settings.INSTANCE_VIDEO_DEFAULT_TYPE
+        # ARM's virt firmware draws only on virtio-gpu: with VGA its boot menu
+        # and an installer's stay blank
+        default_video = "virtio" if is_arm_virt(arch, machine) else app_settings.INSTANCE_VIDEO_DEFAULT_TYPE
         default_cache = app_settings.INSTANCE_VOLUME_DEFAULT_CACHE
         disk_buses = conn.get_disk_bus_types(arch, machine)
         networks = sorted(conn.get_networks())
