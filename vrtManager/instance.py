@@ -961,6 +961,9 @@ class wvmInstance(wvmConnect):
     def get_machine_type(self):
         return util.get_xml_path(self._XMLDesc(0), "/domain/os/type/@machine")
 
+    def get_domain_type(self):
+        return util.get_xml_path(self._XMLDesc(0), "/domain/@type")
+
     def get_pcie_slots(self, config=False):
         """(PCIe root ports, free ones) of the running or the persistent
         definition, None when it has none (not a PCIe machine): each PCIe

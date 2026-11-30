@@ -1123,16 +1123,25 @@ MIGRATE_OPTIONS = ("live", "unsafe", "offline", "autoconverge", "compress", "del
 
 def migration_target(instance, target_pk):
     """The destination; refused when the VM is already there, also under
-    another record of its host, it is in maintenance, or it cannot be
-    reached."""
+    another record of its host, it is in maintenance, it cannot be reached,
+    or it cannot run the VM: none of its architecture (an ARM VM, an x86
+    host), or only emulated ones for a KVM VM. Only the VM's architecture and
+    domain type are the VM's: the rest holds for every VM of its host."""
     target = Compute.objects.get(pk=target_pk)
     if target.pk == instance.compute_id:
         raise util.OperationError(_("The instance is already on %(compute)s"), compute=target.name)
     target.refuse_new_vms()
     if not target.status:
         raise util.OperationError(_("%(compute)s is not reachable"), compute=target.name)
-    if target.proxy.host_uuid() == instance.proxy.host_uuid():
+    host = target.proxy
+    if host.host_uuid() == instance.compute.proxy.host_uuid():
         raise util.OperationError(_("%(compute)s is the VM's own host under another name"), compute=target.name)
+    domain_types = host.get_hypervisors_domain_types().get(instance.arch)
+    if not domain_types:
+        raise util.OperationError(_("%(compute)s runs no %(arch)s VMs"), compute=target.name, arch=instance.arch)
+    if instance.domain_type not in domain_types:
+        raise util.OperationError(_("%(compute)s runs %(arch)s VMs only emulated, without KVM"),
+                                  compute=target.name, arch=instance.arch)
     return target
 
 

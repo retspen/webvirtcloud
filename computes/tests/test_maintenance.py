@@ -88,6 +88,21 @@ class MaintenanceGuardTests(TestCase):
         with self.assertRaisesRegex(util.OperationError, f"mg {REFUSED}"):
             migration_target(Instance(compute=self.other, name="vm"), self.host.pk)
 
+    def test_no_vm_migrates_to_a_host_that_cannot_run_it(self):
+        vm = Instance(compute=self.host, name="vm")
+        vm.arch, vm.domain_type = "aarch64", "kvm"
+        hosts = {self.host.pk: MagicMock(host_uuid=lambda: "a"), self.other.pk: MagicMock(host_uuid=lambda: "b")}
+        target = hosts[self.other.pk]
+        with patch.object(Compute, "status", True), \
+                patch.object(Compute, "proxy", new_callable=lambda: property(lambda c: hosts[c.pk])):
+            for domain_types, refused in (({"x86_64": ["qemu", "kvm"]}, "mg-other runs no aarch64 VMs"),
+                                          ({"aarch64": ["qemu"]}, "mg-other runs aarch64 VMs only emulated, without KVM")):
+                target.get_hypervisors_domain_types.return_value = domain_types
+                with self.assertRaisesRegex(util.OperationError, refused):
+                    migration_target(vm, self.other.pk)
+            target.get_hypervisors_domain_types.return_value = {"aarch64": ["qemu", "kvm"]}
+            self.assertEqual(migration_target(vm, self.other.pk), self.other)
+
     def test_no_vm_is_created_on_it_nor_by_a_job_queued_before(self):
         with self.assertRaisesRegex(util.OperationError, REFUSED):
             CreateInstance().validate(self.admin, {"compute": self.host.pk})

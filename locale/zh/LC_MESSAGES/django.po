@@ -12546,3 +12546,13 @@ msgstr "实时"
 msgid "%(n)s job not finished"
 msgid_plural "%(n)s jobs not finished"
 msgstr[0] "%(n)s 个任务未完成"
+
+#: instances/jobs.py:1140
+#, python-format
+msgid "%(compute)s runs no %(arch)s VMs"
+msgstr "%(compute)s 不能运行 %(arch)s 虚拟机"
+
+#: instances/jobs.py:1142
+#, python-format
+msgid "%(compute)s runs %(arch)s VMs only emulated, without KVM"
+msgstr "%(compute)s 只能以模拟方式（无 KVM）运行 %(arch)s 虚拟机"

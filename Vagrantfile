@@ -1,6 +1,6 @@
 # Two disposable compute nodes for the live tests (CONTRIBUTING.md: Running tests), so
-# that migration runs between them, and a third for ARM VMs (arm, started only by
-# name, Fedora 43). The first two are AlmaLinux 10 with nested KVM, set up by
+# that migration runs between them, and two for ARM VMs (arm1, arm2, started only
+# by name, Fedora 43). The first two are AlmaLinux 10 with nested KVM, set up by
 # dev/libvirt-bootstrap.sh, with a SASL user for TCP and the host user's SSH
 # key for root (SASL user wvc, password wvc-test). The empty second disk
 # /dev/vdb is for the LVM tests (TEST_LIBVIRT_LVM_DEVICE); each also serves a
@@ -29,11 +29,13 @@ Vagrant.configure(2) do |config|
     config.vm.define(name) { |node| node.vm.hostname = "wvc-#{name}" }
   end
   # ARM VMs on an emulated aarch64 (TCG): EL10 has no qemu-system-aarch64.
-  # Started only by name: vagrant up arm
-  config.vm.define "arm", autostart: false do |node|
-    node.vm.box = "cloud-image/fedora-43"
-    node.vm.hostname = "wvc-arm"
-    node.vm.provision "shell", inline: "dnf -y install qemu-system-aarch64 edk2-aarch64"
+  # Started only by name, migration runs between them: vagrant up arm1 arm2
+  %w[arm1 arm2].each do |name|
+    config.vm.define name, autostart: false do |node|
+      node.vm.box = "cloud-image/fedora-43"
+      node.vm.hostname = "wvc-#{name}"
+      node.vm.provision "shell", inline: "dnf -y install qemu-system-aarch64 edk2-aarch64"
+    end
   end
   config.vm.synced_folder ".", "/vagrant", disabled: true
   config.vm.provider :libvirt do |v|

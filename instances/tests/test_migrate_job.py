@@ -24,6 +24,12 @@ from vrtManager.util import OperationError
 UUID = "31313131-4242-5353-6464-757575757575"
 
 
+def host(uuid):
+    """A host's connection, of that libvirt host UUID, running x86_64 VMs."""
+    return MagicMock(**{"host_uuid.return_value": uuid,
+                        "get_hypervisors_domain_types.return_value": {"x86_64": ["qemu", "kvm"]}})
+
+
 class MigrateJobTestCase(TransactionTestCase):
     def setUp(self):
         get_settings()
@@ -34,10 +40,11 @@ class MigrateJobTestCase(TransactionTestCase):
         proxy = MagicMock()
         proxy.get_autostart.return_value = False
         proxy.get_nvram.return_value = None
+        proxy.get_arch.return_value, proxy.get_domain_type.return_value = "x86_64", "kvm"
         patch.object(Compute, "status", True).start()
         patch.object(Instance, "proxy", proxy).start()
-        # another host than the VM's
-        patch.object(Compute, "proxy", MagicMock(**{"host_uuid.return_value": "dddddddd-0000-0000-0000-000000000051"})).start()
+        # each record another host, which runs x86_64 VMs
+        patch.object(Compute, "proxy", property(lambda c: host(str(c.pk)))).start()
         self.dest_conn = patch("instances.utils.wvmInstances").start().return_value
         self.dest_conn.moveto.return_value = ("live", [])
         self.addCleanup(patch.stopall)
@@ -222,11 +229,10 @@ class MigrateJobTestCase(TransactionTestCase):
     def test_the_destinations_that_cannot_be_chosen(self):
         down = Compute.objects.create(name="mig-down", hostname="192.0.2.52", login="root", password="", type=1)
         alias = Compute.objects.create(name="mig-alias", hostname="192.0.2.53", login="root", password="", type=1)
-        Instance.proxy.host_uuid.return_value = "aaaaaaaa-0000-0000-0000-000000000050"
         # the alias is the source host under another record: the same libvirt host UUID
-        uuids = {alias.pk: "aaaaaaaa-0000-0000-0000-000000000050"}
+        uuids = {alias.pk: str(self.source.pk)}
         with patch.object(Compute, "status", property(lambda c: c.pk != down.pk)), patch.object(
-                Compute, "proxy", property(lambda c: MagicMock(**{"host_uuid.return_value": uuids.get(c.pk, str(c.pk))}))):
+                Compute, "proxy", property(lambda c: host(uuids.get(c.pk, str(c.pk))))):
             refused = self.client.get(reverse("instances:migrate_targets", args=[self.vm.pk])).json()
             self.assertEqual(refused, {str(down.pk): "mig-down is not reachable",
                                        str(alias.pk): "mig-alias is the VM's own host under another name"})

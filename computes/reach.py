@@ -6,6 +6,7 @@ import os
 
 from django.utils.translation import gettext_lazy as _
 from libvirt import VIR_DOMAIN_XML_INACTIVE, libvirtError
+from lxml import etree
 from vrtManager.instance import file_disks, wvmInstances
 from webvirtcloud.middleware import error_text
 
@@ -14,7 +15,7 @@ class Reach:
     def __init__(self, request):
         self.request = request
         self.conns = {}  # compute pk: its connection
-        self.hosts = set()  # (source pk, target pk) a VM of the source was found able to go to
+        self.hosts = {}  # (source pk, target pk, arch, domain type): why its VMs cannot go there, or None
         self.shared = {}  # (source pk, target pk, directory): whether both hosts see it as one, or why not known
         self.directories = {}  # VM pk: the directories of its file disks, or the error that read them
 
@@ -30,23 +31,28 @@ class Reach:
         takes a copy, chosen on the VM's Migrate tab)."""
         from instances.jobs import migration_target
 
-        pair = (instance.compute_id, target.pk)
-        if pair not in self.hosts:
-            # kept once it passed: a refusal may be the VM's own (gone meanwhile), not the hosts'
-            try:
-                migration_target(instance, target.pk)
-                self.hosts.add(pair)
-            except libvirtError as err:
-                return error_text(self.request, err)
         if instance.pk not in self.directories:
             try:
                 domain = instance.proxy.instance
                 xmls = (domain.XMLDesc(0), domain.XMLDesc(VIR_DOMAIN_XML_INACTIVE))
                 self.directories[instance.pk] = {os.path.dirname(path) for xml in xmls for _disk, path in file_disks(xml)}
+                # what migration_target asks of the VM, from the definition read here
+                tree = etree.fromstring(xmls[0])
+                instance.arch, instance.domain_type = tree.find("os/type").get("arch"), tree.get("type")
             except libvirtError as err:
                 self.directories[instance.pk] = error_text(self.request, err)
         if isinstance(self.directories[instance.pk], str):
             return self.directories[instance.pk]
+        pair = (instance.compute_id, target.pk)
+        key = (*pair, instance.arch, instance.domain_type)
+        if key not in self.hosts:
+            try:
+                migration_target(instance, target.pk)
+                self.hosts[key] = None
+            except libvirtError as err:
+                self.hosts[key] = error_text(self.request, err)
+        if self.hosts[key]:
+            return self.hosts[key]
         for directory in sorted(self.directories[instance.pk]):
             key = (*pair, directory)
             if key not in self.shared:
