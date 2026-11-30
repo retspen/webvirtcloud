@@ -28,8 +28,7 @@ Vagrant.configure(2) do |config|
   %w[compute1 compute2].each do |name|
     config.vm.define(name) { |node| node.vm.hostname = "wvc-#{name}" }
   end
-  # ARM VMs on an emulated aarch64 (TCG): EL10 has no qemu-system-aarch64.
-  # Started only by name, migration runs between them: vagrant up arm1 arm2
+  # Fedora: EL10 has no qemu-system-aarch64 (the ARM VMs are emulated, TCG)
   %w[arm1 arm2].each do |name|
     config.vm.define name, autostart: false do |node|
       node.vm.box = "cloud-image/fedora-43"

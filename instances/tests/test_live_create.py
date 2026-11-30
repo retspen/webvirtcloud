@@ -180,7 +180,7 @@ class LiveCreateTestCase(TransactionTestCase):
         self.assertTrue(tree.xpath("devices/input[@type='tablet' and @bus='usb']"))
 
     def test_an_arm_vm_with_the_pages_defaults_starts(self):
-        if not etree.fromstring(self.conn.getCapabilities()).xpath("guest/arch[@name='aarch64']"):
+        if "aarch64" not in self.compute.proxy.get_hypervisors_domain_types():
             self.skipTest("the host runs or emulates no aarch64 VMs")
         page = self.client.get(reverse("instances:create_instance", args=[self.compute.id, "aarch64", "virt"]))
         if "UEFI" not in page.context["firmwares"]:

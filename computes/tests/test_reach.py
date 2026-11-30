@@ -14,6 +14,12 @@ XML = ("<domain type='kvm'><os><type arch='{arch}'>hvm</type></os><devices><disk
        "<source file='/shared/{name}.qcow2'/><target dev='vda'/></disk></devices></domain>")
 
 
+def proxy(vm):
+    """The VM's connection: an ARM VM when its name says so."""
+    arch = "aarch64" if "arm" in vm.name else "x86_64"
+    return MagicMock(instance=MagicMock(XMLDesc=lambda flags: XML.format(name=vm.name, arch=arch)))
+
+
 class ReachTests(TestCase):
     def test_hosts_and_directories_are_asked_once(self):
         source = Compute.objects.create(name="re", hostname="192.0.2.60", login="", password="", type=4)
@@ -30,8 +36,7 @@ class ReachTests(TestCase):
 
         with patch("instances.jobs.migration_target", side_effect=check) as target_check, \
                 patch("computes.reach.wvmInstances") as conn, \
-                patch.object(Instance, "proxy", new_callable=lambda: property(lambda vm: MagicMock(instance=MagicMock(
-                    XMLDesc=lambda flags: XML.format(name=vm.name, arch="aarch64" if "arm" in vm.name else "x86_64"))))):
+                patch.object(Instance, "proxy", property(proxy)):
             conn.return_value.shares.return_value = True
             reach = Reach(RequestFactory().get("/"))
             refusals = [reach.refusal(vm, target) for vm in vms for target in targets]
@@ -77,7 +82,6 @@ class ReachTests(TestCase):
         target = Compute.objects.create(name="rf-1", hostname="192.0.2.71", login="", password="", type=4)
         vm = Instance.objects.create(compute=source, name="rf-vm", uuid="00000000-0000-4000-8000-000000000301")
         with patch("instances.jobs.migration_target"), patch("computes.reach.wvmInstances") as conn, \
-                patch.object(Instance, "proxy", new_callable=lambda: property(lambda vm: MagicMock(
-                    instance=MagicMock(XMLDesc=lambda flags: XML.format(name=vm.name, arch="x86_64"))))):
+                patch.object(Instance, "proxy", property(proxy)):
             conn.return_value.shares.side_effect = libvirtError("cannot list pools")
             self.assertIn("cannot list pools", Reach(RequestFactory().get("/")).refusal(vm, target))

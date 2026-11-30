@@ -191,16 +191,16 @@ class NewVmUsbTests(SimpleTestCase):
         # libvirt adds none to the virt machine and refuses USB devices without one
         for add_input in ("default", "usb"):
             with self.subTest(add_input):
-                self.assertEqual(defined_controllers("virt", "aarch64", add_input, "usb"), ["qemu-xhci"])
+                self.assertEqual(defined_controllers("virt", "aarch64", add_input=add_input, controller="usb"), ["qemu-xhci"])
 
     def test_other_inputs_and_machines_leave_the_usb_controller_to_libvirt(self):
-        self.assertEqual(defined_controllers("virt", "aarch64", "virtio", "usb"), [])
-        self.assertEqual(defined_controllers("virt", "aarch64", "None", "usb"), [])
-        self.assertEqual(defined_controllers("pc-q35-rhel10.2.0", "x86_64", "default", "usb"), [])
+        self.assertEqual(defined_controllers("virt", "aarch64", add_input="virtio", controller="usb"), [])
+        self.assertEqual(defined_controllers("virt", "aarch64", add_input="None", controller="usb"), [])
+        self.assertEqual(defined_controllers("pc-q35-rhel10.2.0", "x86_64", add_input="default", controller="usb"), [])
         # a versioned ARM virt is virt; PowerPC's virtex board and m68k's virt (no PCI) are not
-        self.assertEqual(defined_controllers("virt-10.1", "aarch64", "default", "usb"), ["qemu-xhci"])
-        self.assertEqual(defined_controllers("virtex-ml507", "ppc", "default", "usb"), [])
-        self.assertEqual(defined_controllers("virt", "m68k", "default"), [])
+        self.assertEqual(defined_controllers("virt-10.1", "aarch64", add_input="default", controller="usb"), ["qemu-xhci"])
+        self.assertEqual(defined_controllers("virtex-ml507", "ppc", add_input="default", controller="usb"), [])
+        self.assertEqual(defined_controllers("virt", "m68k", add_input="default", controller="usb"), [])
 
 
 class NewVmTextTests(SimpleTestCase):

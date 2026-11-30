@@ -10,7 +10,7 @@ import subprocess
 import unittest
 
 import libvirt
-from lxml import etree, html
+from lxml import html
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TransactionTestCase
@@ -185,12 +185,11 @@ class LiveJobsTestCase(TransactionTestCase):
 
     def test_a_running_arm_vm_migrates_live_there_and_back(self):
         dest, dest_conn = self.second_host()
-        for conn in (self.conn, dest_conn):
-            if not etree.fromstring(conn.getCapabilities()).xpath("guest/arch[@name='aarch64']"):
-                self.skipTest("both hosts must run or emulate aarch64 VMs")
+        arm_types = [compute.proxy.get_hypervisors_domain_types().get("aarch64") for compute in (self.compute, dest)]
+        if not all(arm_types):
+            self.skipTest("both hosts must run or emulate aarch64 VMs")
         # KVM only when both hosts have it for aarch64: an emulating one runs no KVM VM
-        kvm = all(etree.fromstring(conn.getCapabilities()).xpath("guest[arch/@name='aarch64']/arch/domain[@type='kvm']")
-                  for conn in (self.conn, dest_conn))
+        kvm = all("kvm" in domain_types for domain_types in arm_types)
         # a UEFI virt VM, as the create page makes one (no OS: the firmware runs)
         dom = self.conn.defineXML(
             f"<domain type='{'kvm' if kvm else 'qemu'}'><name>{P}arm-mig</name><memory unit='MiB'>256</memory>"
