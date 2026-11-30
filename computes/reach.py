@@ -18,6 +18,7 @@ class Reach:
         self.hosts = {}  # (source pk, target pk, arch, domain type): why its VMs cannot go there, or None
         self.shared = {}  # (source pk, target pk, directory): whether both hosts see it as one, or why not known
         self.directories = {}  # VM pk: the directories of its file disks, or the error that read them
+        self.kinds = {}  # VM pk: its (architecture, domain type)
 
     def _conn(self, compute):
         if compute.pk not in self.conns:
@@ -38,13 +39,15 @@ class Reach:
                 self.directories[instance.pk] = {os.path.dirname(path) for xml in xmls for _disk, path in file_disks(xml)}
                 # what migration_target asks of the VM, from the definition read here
                 tree = etree.fromstring(xmls[0])
-                instance.arch, instance.domain_type = tree.find("os/type").get("arch"), tree.get("type")
+                self.kinds[instance.pk] = (tree.find("os/type").get("arch"), tree.get("type"))
             except libvirtError as err:
                 self.directories[instance.pk] = error_text(self.request, err)
         if isinstance(self.directories[instance.pk], str):
             return self.directories[instance.pk]
+        # set on whichever object of the VM is asked about: none reads its definition again
+        instance.arch, instance.domain_type = self.kinds[instance.pk]
         pair = (instance.compute_id, target.pk)
-        key = (*pair, instance.arch, instance.domain_type)
+        key = (*pair, *self.kinds[instance.pk])
         if key not in self.hosts:
             try:
                 migration_target(instance, target.pk)

@@ -188,7 +188,9 @@ class LiveJobsTestCase(TransactionTestCase):
         for conn in (self.conn, dest_conn):
             if not etree.fromstring(conn.getCapabilities()).xpath("guest/arch[@name='aarch64']"):
                 self.skipTest("both hosts must run or emulate aarch64 VMs")
-        kvm = etree.fromstring(self.conn.getCapabilities()).xpath("guest[arch/@name='aarch64']/arch/domain[@type='kvm']")
+        # KVM only when both hosts have it for aarch64: an emulating one runs no KVM VM
+        kvm = all(etree.fromstring(conn.getCapabilities()).xpath("guest[arch/@name='aarch64']/arch/domain[@type='kvm']")
+                  for conn in (self.conn, dest_conn))
         # a UEFI virt VM, as the create page makes one (no OS: the firmware runs)
         dom = self.conn.defineXML(
             f"<domain type='{'kvm' if kvm else 'qemu'}'><name>{P}arm-mig</name><memory unit='MiB'>256</memory>"

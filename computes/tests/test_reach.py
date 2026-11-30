@@ -43,6 +43,22 @@ class ReachTests(TestCase):
         self.assertEqual(target_check.call_count, 4)
         self.assertEqual(conn.return_value.shares.call_count, 2)  # a directory of a host pair once
 
+    def test_another_object_of_a_vm_read_before_is_not_read_again(self):
+        source = Compute.objects.create(name="rh", hostname="192.0.2.90", login="", password="", type=4)
+        target = Compute.objects.create(name="rh-1", hostname="192.0.2.91", login="", password="", type=4)
+        Instance.objects.create(compute=source, name="rh-vm", uuid="00000000-0000-4000-8000-000000000501")
+        reads = MagicMock(side_effect=lambda flags: XML.format(name="rh-vm", arch="aarch64"))
+        with patch("instances.jobs.migration_target") as target_check, patch("computes.reach.wvmInstances") as conn, \
+                patch.object(Instance, "proxy", new_callable=lambda: property(lambda vm: MagicMock(
+                    instance=MagicMock(XMLDesc=reads), get_arch=MagicMock(side_effect=libvirtError("gone"))))):
+            conn.return_value.shares.return_value = True
+            reach = Reach(RequestFactory().get("/"))
+            first, second = Instance.objects.get(name="rh-vm"), Instance.objects.get(name="rh-vm")
+            self.assertEqual([reach.refusal(first, target), reach.refusal(second, target)], [None, None])
+        self.assertEqual(reads.call_count, 2)  # live and inactive, once
+        self.assertEqual((second.arch, second.domain_type), ("aarch64", "kvm"))
+        target_check.assert_called_once()
+
     def test_a_vm_that_cannot_be_read_is_read_once(self):
         source = Compute.objects.create(name="rg", hostname="192.0.2.80", login="", password="", type=4)
         targets = [Compute.objects.create(name=f"rg-{n}", hostname=f"192.0.2.8{n}", login="", password="", type=4)

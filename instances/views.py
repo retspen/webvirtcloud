@@ -1229,7 +1229,8 @@ def move_disk(request, pk):
 @superuser_only
 def migrate_targets(request, pk):
     """The Migrate tab's destinations that cannot be chosen, {id: why}: one
-    that cannot be reached, or the VM's own host under another record.
+    that cannot be reached, the VM's own host under another record, or one
+    that cannot run the VM (another architecture, or no KVM for a KVM VM).
     Loaded when the tab opens, so the page does not wait for the hosts."""
     from instances.jobs import migration_target
 
