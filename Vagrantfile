@@ -1,5 +1,6 @@
 # Two disposable compute nodes for the live tests (CONTRIBUTING.md: Running tests), so
-# that migration runs between them: AlmaLinux 10 with nested KVM, set up by
+# that migration runs between them, and a third for ARM VMs (arm, started only by
+# name, Fedora 43). The first two are AlmaLinux 10 with nested KVM, set up by
 # dev/libvirt-bootstrap.sh, with a SASL user for TCP and the host user's SSH
 # key for root (SASL user wvc, password wvc-test). The empty second disk
 # /dev/vdb is for the LVM tests (TEST_LIBVIRT_LVM_DEVICE); each also serves a
@@ -26,6 +27,13 @@ Vagrant.configure(2) do |config|
   config.vm.box = "almalinux/10"
   %w[compute1 compute2].each do |name|
     config.vm.define(name) { |node| node.vm.hostname = "wvc-#{name}" }
+  end
+  # ARM VMs on an emulated aarch64 (TCG): EL10 has no qemu-system-aarch64.
+  # Started only by name: vagrant up arm
+  config.vm.define "arm", autostart: false do |node|
+    node.vm.box = "cloud-image/fedora-43"
+    node.vm.hostname = "wvc-arm"
+    node.vm.provision "shell", inline: "dnf -y install qemu-system-aarch64 edk2-aarch64"
   end
   config.vm.synced_folder ".", "/vagrant", disabled: true
   config.vm.provider :libvirt do |v|
@@ -55,7 +63,8 @@ Vagrant.configure(2) do |config|
     targetcli ls /iscsi/$T > /dev/null 2>&1 || {
       targetcli /backstores/fileio create wvc /var/lib/wvc-iscsi.img 1G
       targetcli /iscsi create $T
-      targetcli /iscsi/$T/tpg1/portals delete 0.0.0.0 3260
+      # the default portal: 0.0.0.0 on EL10, ::0 on Fedora
+      targetcli /iscsi/$T/tpg1/portals delete 0.0.0.0 3260 || targetcli /iscsi/$T/tpg1/portals delete ::0 3260
       targetcli /iscsi/$T/tpg1/portals create 127.0.0.1 3260
       targetcli /iscsi/$T/tpg1/luns create /backstores/fileio/wvc
       targetcli /iscsi/$T/tpg1 set attribute generate_node_acls=1 demo_mode_write_protect=0

@@ -138,6 +138,14 @@ git archive HEAD | vagrant ssh compute1 -c "sudo sh -c 'rm -rf /root/wvc && mkdi
 vagrant ssh compute1 -c "sudo -i sh -ec 'dnf -y install python3-devel openldap-devel cyrus-sasl-devel gcc; cd /root/wvc; python3 -m venv --system-site-packages venv; venv/bin/pip install -r dev/requirements.txt; mkdir data; venv/bin/python conf/secret_generator.py > data/secret_key; TEST_LIBVIRT_HOST=localhost TEST_LIBVIRT_TYPE=4 TEST_LIBVIRT_LOGIN=wvc TEST_LIBVIRT_PASSWORD=wvc-test TEST_LIBVIRT_LVM_DEVICE=/dev/vdb TEST_LIBVIRT_ISCSI_TARGET=iqn.2026-10.test.wvc:lun TEST_LIBVIRT_NFS_EXPORT=/srv/wvc-nfs venv/bin/python manage.py test'"
 ```
 
+ARM VMs: a third node, `arm`, starts only by name. It is Fedora 43 with the same setup, emulating aarch64 (no KVM: ARM VMs are slow). Run the VM create tests on it:
+
+```bash
+vagrant up arm --provider=libvirt
+A=$(vagrant ssh arm -c "hostname -I" | awk '{print $1}')
+TEST_LIBVIRT_HOST=$A TEST_LIBVIRT_TYPE=1 TEST_LIBVIRT_LOGIN=wvc TEST_LIBVIRT_PASSWORD=wvc-test TEST_LIBVIRT_SSH_HOST= python manage.py test instances.tests.test_live_create
+```
+
 Remove the nodes:
 
 ```bash

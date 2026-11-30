@@ -413,6 +413,20 @@ enable_libvirt_tcp() {
     systemctl stop libvirtd.service && systemctl enable --now libvirtd-tcp.socket && systemctl start libvirtd.service || return 1
 }
 
+# EL10 and Fedora run the modular daemons, one per driver; virtproxyd serves remote TCP (SASL)
+enable_modular_daemons() {
+    for drv in qemu interface network nodedev nwfilter secret storage proxy; do
+        systemctl enable --now virt${drv}d.socket || return 1
+    done
+    systemctl enable --now virtproxyd-tcp.socket || return 1
+    # their policy lets virtproxyd read but not map the SASL database, so TCP logins fail
+    if selinuxenabled 2>/dev/null; then
+        cil=$(mktemp -d) &&  # not a fixed /tmp name another user could take first
+        echo '(allow virtproxyd_t virt_etc_t (file (map)))' > "$cil/wvc-virtproxyd-sasl.cil" &&
+        semodule -i "$cil/wvc-virtproxyd-sasl.cil" && rm -rf "$cil" || return 1
+    fi
+}
+
 install_centos() {
     yum -y install epel-release || return 1
 
@@ -474,16 +488,7 @@ daemons_running_centos() {
             systemctl start libvirtd.service
         fi
     elif [ "$DISTRO_MAJOR_VERSION" -ge 10 ]; then
-        # EL10 runs the modular daemons, one per driver; virtproxyd serves remote TCP (SASL).
-        for drv in qemu interface network nodedev nwfilter secret storage proxy; do
-            systemctl enable --now virt${drv}d.socket || return 1
-        done
-        systemctl enable --now virtproxyd-tcp.socket || return 1
-        # EL10's policy lets virtproxyd read but not map the SASL database, so TCP logins fail
-        if selinuxenabled 2>/dev/null; then
-            echo '(allow virtproxyd_t virt_etc_t (file (map)))' > /tmp/wvc-virtproxyd-sasl.cil &&
-            semodule -i /tmp/wvc-virtproxyd-sasl.cil || return 1
-        fi
+        enable_modular_daemons || return 1
     else
         if [ -f /usr/lib/systemd/system/libvirtd-tcp.socket ]; then
             systemctl stop libvirtd-tcp.socket > /dev/null 2>&1
@@ -538,43 +543,19 @@ daemons_running_openeuler() {
 #   Fedora Install Functions
 #
 install_fedora() {
-    yum -y install kvm libvirt bridge-utils python3-libguestfs || return 1
+    dnf -y install qemu-kvm libvirt libvirt-daemon-config-network python3-libguestfs libguestfs-tools cyrus-sasl-md5 || return 1
     return 0
 }
 
+# the same files as the RHEL family: VNC listen address, SASL, gstfsd
 install_fedora_post() {
-    if [ -f /etc/sysconfig/libvirtd ]; then
-        sed -i 's/#LIBVIRTD_ARGS/LIBVIRTD_ARGS/g' /etc/sysconfig/libvirtd
-    else
-        echoerror "/etc/sysconfig/libvirtd not found. Exiting..."
-        exit 1
-    fi
-    if [ -f /etc/libvirt/libvirtd.conf ]; then
-        sed -i 's/#listen_tls/listen_tls/g' /etc/libvirt/libvirtd.conf
-        sed -i 's/#listen_tcp/listen_tcp/g' /etc/libvirt/libvirtd.conf
-        sed -i 's/#auth_tcp/auth_tcp/g' /etc/libvirt/libvirtd.conf
-    else
-        echoerror "/etc/libvirt/libvirtd.conf not found. Exiting..."
-        exit 1
-    fi
-    if [ -f /etc/libvirt/qemu.conf ]; then
-        sed -i 's/#[ ]*vnc_listen.*/vnc_listen = "0.0.0.0"/g' /etc/libvirt/qemu.conf
-    else
-        echoerror "/etc/libvirt/qemu.conf not found. Exiting..."
-        exit 1
-    fi
-    install_gstfsd || return 1
-    return 0
+    install_centos_post
 }
 
 daemons_running_fedora() {
-    if [ -f /usr/lib/systemd/system/libvirtd.service ]; then
-        systemctl stop libvirtd.service > /dev/null 2>&1
-        systemctl start libvirtd.service
-    fi
+    enable_modular_daemons || return 1
     if [ -f /usr/lib/systemd/system/libvirt-guests.service ]; then
-        systemctl stop libvirt-guests.service > /dev/null 2>&1
-        systemctl start libvirt-guests.service
+        systemctl enable --now libvirt-guests.service
     fi
     return 0
 }

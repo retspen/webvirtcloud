@@ -60,7 +60,7 @@ class LiveCreateTestCase(TransactionTestCase):
     def tearDown(self):
         livetest.cleanup(self.conn)
 
-    def create(self, name, **overrides):
+    def create(self, name, arch="x86_64", machine="q35", **overrides):
         data = {
             "name": P + name,
             "firmware": "BIOS",
@@ -83,7 +83,7 @@ class LiveCreateTestCase(TransactionTestCase):
         }
         data.update(overrides)
         response = self.client.post(
-            reverse("instances:create_instance", args=[self.compute.id, "x86_64", "q35"]), data
+            reverse("instances:create_instance", args=[self.compute.id, arch, machine]), data
         )
         self.work()
         return response
@@ -178,6 +178,24 @@ class LiveCreateTestCase(TransactionTestCase):
         tree = etree.fromstring(self.conn.lookupByName(P + "cr-input").XMLDesc(0))
         self.assertEqual(tree.xpath("devices/controller[@type='usb']/@model"), ["qemu-xhci"])
         self.assertTrue(tree.xpath("devices/input[@type='tablet' and @bus='usb']"))
+
+    def test_an_arm_vm_with_the_pages_defaults_starts(self):
+        if not etree.fromstring(self.conn.getCapabilities()).xpath("guest/arch[@name='aarch64']"):
+            self.skipTest("the host runs or emulates no aarch64 VMs")
+        page = self.client.get(reverse("instances:create_instance", args=[self.compute.id, "aarch64", "virt"]))
+        if "UEFI" not in page.context["firmwares"]:
+            self.skipTest("the host has no aarch64 UEFI firmware (edk2-aarch64)")
+        form = page.context["vm_form"]
+        modes = [mode for mode in ("host-passthrough", "maximum") if mode in page.context["dom_caps"]["cpu_modes"]]
+        self.create("cr-arm", "aarch64", "virt", firmware="UEFI", vcpu_mode=modes[0], memory=512,
+                    video=form["video"].value(), add_input=form["add_input"].value(), add_cdrom=form["add_cdrom"].value())
+
+        dom = self.conn.lookupByName(P + "cr-arm")
+        dom.create()
+        tree = etree.fromstring(dom.XMLDesc(0))
+        self.assertEqual(tree.xpath("devices/controller[@type='usb']/@model"), ["qemu-xhci"])
+        self.assertEqual(tree.xpath("devices/video/model/@type"), ["virtio"])
+        self.assertGreater(len(tree.xpath("devices/controller[@model='pcie-root-port']")), 10)
 
     def test_networks_without_a_mac_of_their_own(self):
         self.create("cr-macs", networks="default,default")

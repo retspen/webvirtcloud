@@ -62,7 +62,7 @@ sudo saslpasswd2 -a libvirt <login>   # asks for its password
 sudo install -D -m 644 cacert.pem /etc/pki/CA/cacert.pem
 sudo install -D -m 644 servercert.pem /etc/pki/libvirt/servercert.pem
 sudo install -D -m 600 serverkey.pem /etc/pki/libvirt/private/serverkey.pem
-# RHEL family 10 (the modular daemons: the bootstrap enabled virtproxyd-tcp.socket):
+# RHEL family 10 and Fedora (the modular daemons: the bootstrap enabled virtproxyd-tcp.socket):
 sudo systemctl stop virtproxyd.service; sudo systemctl enable --now virtproxyd-tls.socket
 # the other systems (libvirtd):
 sudo systemctl stop libvirtd.service; sudo systemctl enable --now libvirtd-tls.socket && sudo systemctl start libvirtd.service
