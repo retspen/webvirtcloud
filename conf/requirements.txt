@@ -1,6 +1,6 @@
 Django==5.2.20
 django_bootstrap5==26.3
-django-otp==1.7.5
+django-otp==1.8.1
 # for websockify; a host's python3-requests would
 # otherwise bring idna, requests and urllib3 with advisories
 idna>=3.15
@@ -11,17 +11,17 @@ concurrent-log-handler==0.9.31
 django-axes==8.3.1
 djangorestframework==3.18.3
 django-rest-knox==5.1.1
-drf-nested-routers==0.95.3
+drf-nested-routers==0.96.0
 drf-spectacular[sidecar]==0.30.0
-gunicorn==26.2.0
+gunicorn==27.0.1
 libvirt-python>=9.0.0
 lxml>=6.1
 openpyxl==3.1.5
 paramiko==5.1.0
-psycopg[binary]==3.3.8
-pycdlib==1.22.0
-python-engineio==4.15.1
-python-socketio==5.18.1
+psycopg[binary]==3.3.11
+pycdlib==1.23.0
+python-engineio==4.16.1
+python-socketio==5.20.0
 segno==1.6.6
 websockify==0.13.0
 # the root password's SHA-512 crypt hash (the stdlib crypt is gone in Python 3.13)
