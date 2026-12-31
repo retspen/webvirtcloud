@@ -229,7 +229,13 @@
                     <h2 class="h5 card-title" id="network-heading">{% trans "Networks" %}</h2>
                     <label for="network-control" class="form-label">{% trans "Add networks" %}</label>
                     <select class="form-select{{ vm_form.networks|invalid }}" id="network-control" multiple aria-label="{% trans "Networks" %}"{% error_attrs vm_form.networks "network-control" %}>
-                        {% for network in networks %}<option value="{{ network }}">{{ network }}</option>{% endfor %}
+                        {% for network in networks %}
+                        {% if network in networks_stopped %}
+                        <option value="{{ network }}" disabled>{% blocktrans with c_net=network %}{{ c_net }} (stopped){% endblocktrans %}</option>
+                        {% else %}
+                        <option value="{{ network }}">{{ network }}</option>
+                        {% endif %}
+                        {% endfor %}
                     </select>
                     {% field_error vm_form.networks "network-control" %}
                     <input id="networks" type="hidden" name="networks" value="">

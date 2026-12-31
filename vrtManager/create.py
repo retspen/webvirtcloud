@@ -4,13 +4,13 @@ import string
 
 import pycdlib
 from vrtManager import util
-from vrtManager.util import WATCHDOG_ACTIONS, needs_watchdog
+from vrtManager.util import WATCHDOG_ACTIONS, is_arm_virt, needs_watchdog
 from vrtManager.connection import wvmConnect
 from vrtManager.storage import rbd_source_children, wvmStorage
 
 # libvirt's CPU modes a new VM can have; any other value is a CPU model's name (mode custom)
 CPU_MODES = ("host-model", "host-passthrough", "maximum")
-# the PCIe root ports of a new q35 VM, its devices' and the spare ones together
+# the PCIe root ports of a new q35 or virt VM, its devices' and the spare ones together
 PCIE_ROOT_PORTS = 14
 
 
@@ -247,8 +247,11 @@ class wvmCreate(wvmConnect):
             console_pass = "passwd='" + console_pass + "'"
 
         # No bare USB controller: libvirt adds the machine's default
-        # (qemu-xhci on q35) for USB inputs; a bare one is piix3-uhci.
+        # (qemu-xhci on q35) for USB inputs; a bare one is piix3-uhci. ARM's
+        # virt machine has no default: the VM gets qemu-xhci.
         if add_input != "None":
+            if add_input in ("default", "usb") and is_arm_virt(arch, machine):
+                xml += "<controller type='usb' model='qemu-xhci'/>"
             if add_input in dom_caps["disk_bus"]:
                 xml += f"""<input type='mouse' bus='{add_input}'/>"""
                 xml += f"""<input type='keyboard' bus='{add_input}'/>"""
@@ -277,10 +280,11 @@ class wvmCreate(wvmConnect):
             xml += f"""<panic model='{panic_model}'/>"""
         if needs_watchdog(arch, machine):
             xml += f"""<watchdog model='i6300esb' action='{WATCHDOG_ACTIONS["restart"]}'/>"""
-        # q35 plugs each PCIe device (a virtio disk, a NIC) into a root port of
-        # its own and libvirt makes only as many as the VM is defined with: as
-        # virt-install, 14 ports, so a running VM can take more devices
-        if "q35" in machine:
+        # q35 and ARM's virt plug each PCIe device (a virtio disk, a NIC) into
+        # a root port of its own and libvirt makes only as many as the VM is
+        # defined with: as virt-install, 14 ports, so a running VM can take
+        # more devices
+        if "q35" in machine or is_arm_virt(arch, machine):
             xml += "<controller type='pci' model='pcie-root'/>"
             xml += "<controller type='pci' model='pcie-root-port'/>" * PCIE_ROOT_PORTS
         xml += """

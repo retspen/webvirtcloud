@@ -182,6 +182,12 @@ def is_loopback(address):
 WATCHDOG_ACTIONS = {"restart": "reset", "destroy": "poweroff"}
 
 
+def is_arm_virt(arch, machine):
+    """An ARM VM on QEMU's virt machine ("virt" or a versioned "virt-10.1"):
+    PCIe, without a default USB controller, its firmware drawing on virtio-gpu."""
+    return arch in ("aarch64", "armv7l") and (machine == "virt" or machine.startswith("virt-"))
+
+
 def takes_watchdog(arch, machine):
     """An x86 machine with a PCI bus takes an i6300esb (microvm has none)."""
     return arch in ("x86_64", "i686") and not machine.startswith("microvm")

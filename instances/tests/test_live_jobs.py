@@ -183,6 +183,29 @@ class LiveJobsTestCase(TransactionTestCase):
         self.assertFalse(self.conn.lookupByUUIDString(uuid).isActive())  # defined on the source again
         self.assertEqual(Instance.objects.get(uuid=uuid).compute, self.compute)
 
+    def test_a_running_arm_vm_migrates_live_there_and_back(self):
+        dest, dest_conn = self.second_host()
+        arm_types = [compute.proxy.get_hypervisors_domain_types().get("aarch64") for compute in (self.compute, dest)]
+        if not all(arm_types):
+            self.skipTest("both hosts must run or emulate aarch64 VMs")
+        # KVM only when both hosts have it for aarch64: an emulating one runs no KVM VM
+        kvm = all("kvm" in domain_types for domain_types in arm_types)
+        # a UEFI virt VM, as the create page makes one (no OS: the firmware runs)
+        dom = self.conn.defineXML(
+            f"<domain type='{'kvm' if kvm else 'qemu'}'><name>{P}arm-mig</name><memory unit='MiB'>256</memory>"
+            "<vcpu>1</vcpu><os firmware='efi'><type arch='aarch64' machine='virt'>hvm</type></os>"
+            f"<cpu mode='{'host-passthrough' if kvm else 'maximum'}'/><devices>"
+            "<controller type='usb' model='qemu-xhci'/><input type='tablet' bus='usb'/>"
+            "<graphics type='vnc' port='-1'/><video><model type='virtio'/></video></devices></domain>")
+        dom.create()
+        uuid = dom.UUIDString()
+        instance = Instance.objects.create(compute=self.compute, name=dom.name(), uuid=uuid)
+        for n, (target, conn) in enumerate(((dest, dest_conn), (self.compute, self.conn))):
+            live = {"instance": instance.pk, "target": target.pk, "live": True, "autoconverge": True}
+            self.run_job(jobs.submit("instance.migrate", self.admin, live, f"key-armmig{n:02d}"))
+            self.assertTrue(conn.lookupByUUIDString(uuid).isActive())
+            self.assertEqual(Instance.objects.get(uuid=uuid).compute, target)
+
     def test_a_bulk_migration_migrates_the_chosen_vms(self):  # two at once: computes.tests.test_bulk_migrate
         dest, dest_conn = self.second_host()
         vms = []

@@ -409,7 +409,11 @@
                                                     <option value="" selected>{% blocktrans with nic=network.nic|default:_("none") %}{{ nic }}, as it is{% endblocktrans %}</option>
                                                     <optgroup label="{% trans "Networks" %}">
                                                         {% for c_net in networks_host %}
+                                                        {% if c_net in networks_stopped %}
+                                                        <option value="net:{{ c_net }}" disabled>{% blocktrans %}{{ c_net }} (stopped){% endblocktrans %}</option>
+                                                        {% else %}
                                                         <option value="net:{{ c_net }}">{{ c_net }}</option>
+                                                        {% endif %}
                                                         {% endfor %}
                                                     </optgroup>
                                                     <optgroup label="{% trans "Interfaces" %}">

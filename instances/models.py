@@ -153,6 +153,11 @@ class Instance(models.Model):
         return self.proxy.get_arch()
 
     @cached_property
+    def domain_type(self) -> str:
+        """kvm, or qemu for an emulated VM"""
+        return self.proxy.get_domain_type()
+
+    @cached_property
     def machine(self) -> str:
         return self.proxy.get_machine_type()
 

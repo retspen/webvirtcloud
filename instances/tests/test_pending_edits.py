@@ -109,6 +109,13 @@ class PendingEditsTestCase(TestCase):
         self.assertEqual(source.xpath(".//option[@selected]/text()"), ["default, as it is"])
         self.assertEqual(doc.xpath("//div[@id='editInstanceNetwork0']//input[@name='net-old-mac-0']/@value"), [nic["mac"]])
         self.assertTrue(doc.xpath("//div[@id='editInstanceNetwork0']//button[@name='change_network']"))
+        # a stopped network is shown and cannot be chosen: the VM would not start on it
+        doc = self.page(nics=(nics, nics), get_networks=(["default", "isolated"],) * 2,
+                        get_stopped_networks=(["isolated"],) * 2)
+        for select in ("net-source-0", "add-net-network"):
+            self.assertEqual([(option.get("value"), option.text) for option in
+                              doc.xpath(f"//select[@name='{select}']//option[@disabled]")],
+                             [("net:isolated", "isolated (stopped)")])
         # so does one the host's lists do not show, or one whose name is in both
         doc = self.page(nics=([{**nic, "type": "bridge", "nic": "br0"}],) * 2,
                         get_networks=(["br0"],) * 2, get_ifaces=(["br0"],) * 2)

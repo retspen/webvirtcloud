@@ -672,6 +672,17 @@ class wvmConnect(object):
             virtnet.append(net)
         return virtnet
 
+    def get_stopped_networks(self):
+        """The host's networks that are defined and not started."""
+        return self.wvm.listDefinedNetworks()
+
+    def check_started(self, network):
+        """Refuses a stopped network for a network card: the VM would not
+        start on it."""
+        if network in self.get_stopped_networks():
+            raise util.OperationError(gettext_noop("Network %(name)s is stopped: start it on the host's Networks page"),
+                                      name=network)
+
     def get_ifaces(self):
         """The names of the host's interfaces, in every state."""
         return [iface.name() for iface in self.wvm.listAllInterfaces(0)]

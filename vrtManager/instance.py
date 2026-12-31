@@ -961,6 +961,9 @@ class wvmInstance(wvmConnect):
     def get_machine_type(self):
         return util.get_xml_path(self._XMLDesc(0), "/domain/os/type/@machine")
 
+    def get_domain_type(self):
+        return util.get_xml_path(self._XMLDesc(0), "/domain/@type")
+
     def get_pcie_slots(self, config=False):
         """(PCIe root ports, free ones) of the running or the persistent
         definition, None when it has none (not a PCIe machine): each PCIe
@@ -3035,6 +3038,7 @@ class wvmInstance(wvmConnect):
         if mac_address:  # otherwise libvirt generates one
             etree.SubElement(iface, "mac", address=mac_address)
         if interface_type == "network":
+            self.check_started(source)
             etree.SubElement(iface, "source", network=source)
         elif interface_type == "direct":
             etree.SubElement(iface, "source", dev=source, mode="bridge")
@@ -3113,6 +3117,8 @@ class wvmInstance(wvmConnect):
 
         if source is not None:
             iface_type = {"net": "network", "bridge": "bridge"}.get(source_type, "direct")
+            if iface_type == "network":
+                self.check_started(source)
             iface.set("type", iface_type)
             for old_source in iface.findall("source"):
                 iface.remove(old_source)

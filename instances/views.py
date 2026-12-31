@@ -68,7 +68,7 @@ from vrtManager.interface import wvmInterface
 from vrtManager.nodedevs import (check_hostdevs, device_names, hostdev_problems, hostdev_users, managed_pci,
                                  node_devices, pci_problems, usb_unmatched)
 from vrtManager.storage import rbd_source_children, wvmStorage
-from vrtManager.util import randomPasswd
+from vrtManager.util import is_arm_virt, randomPasswd
 
 from instances.models import Instance
 from instances.templatetags.vm_states import disk_seen
@@ -386,6 +386,7 @@ def _instance_page(request, pk, instance, compute):
     cdrom_buses = cdrom_bus_choices(instance)
     tpm_support = bool(instance.proxy.get_tpm_model(instance.arch, instance.machine))
     networks_host = sorted(instance.proxy.get_networks())
+    networks_stopped = instance.proxy.get_stopped_networks()
     interfaces_host = sorted(instance.proxy.get_ifaces())
     nwfilters_host = instance.proxy.get_nwfilters()
     storages_host = sorted(instance.proxy.get_storages(True))
@@ -461,6 +462,7 @@ def _instance_page(request, pk, instance, compute):
         "cdrom_buses": cdrom_buses,
         "tpm_support": tpm_support,
         "networks_host": networks_host,
+        "networks_stopped": networks_stopped,
         "interfaces_host": interfaces_host,
         "nwfilters_host": nwfilters_host,
         "storages_host": storages_host,
@@ -1229,7 +1231,8 @@ def move_disk(request, pk):
 @superuser_only
 def migrate_targets(request, pk):
     """The Migrate tab's destinations that cannot be chosen, {id: why}: one
-    that cannot be reached, or the VM's own host under another record.
+    that cannot be reached, the VM's own host under another record, or one
+    that cannot run the VM (another architecture, or no KVM for a KVM VM).
     Loaded when the tab opens, so the page does not wait for the hosts."""
     from instances.jobs import migration_target
 
@@ -2993,7 +2996,9 @@ def create_instance(request, compute_id, arch, machine):
 
         default_firmware = app_settings.INSTANCE_FIRMWARE_DEFAULT_TYPE
         default_cpu_mode = app_settings.INSTANCE_CPU_DEFAULT_MODE
-        default_video = app_settings.INSTANCE_VIDEO_DEFAULT_TYPE
+        # ARM's virt firmware draws only on virtio-gpu: with VGA its boot menu
+        # and an installer's stay blank
+        default_video = "virtio" if is_arm_virt(arch, machine) else app_settings.INSTANCE_VIDEO_DEFAULT_TYPE
         default_cache = app_settings.INSTANCE_VOLUME_DEFAULT_CACHE
         disk_buses = conn.get_disk_bus_types(arch, machine)
         networks = sorted(conn.get_networks())
@@ -3012,6 +3017,7 @@ def create_instance(request, compute_id, arch, machine):
             "default_bus": app_settings.INSTANCE_VOLUME_DEFAULT_BUS,
             "cdrom_buses": [bus for bus in disk_buses if bus in CDROM_BUSES],
             "networks": networks,
+            "networks_stopped": conn.get_stopped_networks(),
             "nwfilters": conn.get_nwfilters(),
             "net_models_host": conn.get_network_models(arch),
             "storages": storages,

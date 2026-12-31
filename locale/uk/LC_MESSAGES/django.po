@@ -13519,3 +13519,23 @@ msgstr[0] "%(n)s незавершене завдання"
 msgstr[1] "%(n)s незавершені завдання"
 msgstr[2] "%(n)s незавершених завдань"
 msgstr[3] "%(n)s незавершеного завдання"
+
+#: instances/jobs.py:1140
+#, python-format
+msgid "%(compute)s runs no %(arch)s VMs"
+msgstr "%(compute)s не запускає ВМ %(arch)s"
+
+#: instances/jobs.py:1142
+#, python-format
+msgid "%(compute)s runs %(arch)s VMs only emulated, without KVM"
+msgstr "%(compute)s запускає ВМ %(arch)s лише в емуляції, без KVM"
+
+#: instances/templates/add_instance_network_block.html
+#, python-format
+msgid "%(c_net)s (stopped)"
+msgstr "%(c_net)s (зупинено)"
+
+#: vrtManager/connection.py
+#, python-format
+msgid "Network %(name)s is stopped: start it on the host's Networks page"
+msgstr "Мережу %(name)s зупинено: запустіть її на сторінці «Мережі» хоста"

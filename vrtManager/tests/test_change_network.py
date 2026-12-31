@@ -90,9 +90,20 @@ class TestChangeNetwork(unittest.TestCase):
         with self.assertRaisesRegex(libvirtError, "This host has no network missing"):
             inst.add_network("", "missing")
         inst.instance.attachDeviceFlags.assert_not_called()
-        # a stopped network is the host's too
-        inst.add_network("", "lab")
-        inst.instance.attachDeviceFlags.assert_called_once()
+
+    def test_a_stopped_network_is_refused(self):
+        # the VM would not start on it
+        inst = stopped_instance()
+        with self.assertRaisesRegex(libvirtError, "Network lab is stopped"):
+            inst.change_network("52:54:00:00:00:01", "52:54:00:00:00:01", "lab", "net", "virtio", "")
+        inst.wvm.defineXML.assert_not_called()
+        with self.assertRaisesRegex(libvirtError, "Network lab is stopped"):
+            inst.add_network("", "lab")
+        inst.instance.attachDeviceFlags.assert_not_called()
+        # a card already on one keeps it while its other settings change
+        inst._XMLDesc.return_value = DOMAIN_XML.replace("network='default'", "network='lab'")
+        inst.change_network("52:54:00:00:00:01", "52:54:00:00:00:01", None, None, "e1000", "")
+        inst.wvm.defineXML.assert_called_once()
 
 
 class TestAddNetworkXml(unittest.TestCase):
