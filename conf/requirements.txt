@@ -1,4 +1,4 @@
-Django==5.2.18
+Django==5.2.20
 django_bootstrap5==26.3
 django-otp==1.7.5
 # for websockify; a host's python3-requests would
