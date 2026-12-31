@@ -3038,6 +3038,7 @@ class wvmInstance(wvmConnect):
         if mac_address:  # otherwise libvirt generates one
             etree.SubElement(iface, "mac", address=mac_address)
         if interface_type == "network":
+            self.check_started(source)
             etree.SubElement(iface, "source", network=source)
         elif interface_type == "direct":
             etree.SubElement(iface, "source", dev=source, mode="bridge")
@@ -3116,6 +3117,8 @@ class wvmInstance(wvmConnect):
 
         if source is not None:
             iface_type = {"net": "network", "bridge": "bridge"}.get(source_type, "direct")
+            if iface_type == "network":
+                self.check_started(source)
             iface.set("type", iface_type)
             for old_source in iface.findall("source"):
                 iface.remove(old_source)

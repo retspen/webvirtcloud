@@ -24,9 +24,9 @@ function make_pickers() {
     });
 }
 
-// a new VM starts with one interface: on "default" if the host has it
+// a new VM starts with one interface: on "default" if the host has it started
 function add_first_network() {
-    const names = Object.keys(networks_control.options);
+    const names = Object.keys(networks_control.options).filter(function (name) { return !networks_control.options[name].disabled; });
     if (names.length) networks_control.addItem(names.includes("default") ? "default" : names[0]);
 }
 

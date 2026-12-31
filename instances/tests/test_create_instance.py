@@ -215,6 +215,12 @@ class CreateInstanceViewTests(TestCase):
         conn.get_storages.return_value = ["default"]
         response = self.client.get(reverse("instances:create_instance", args=[compute.id, "x86_64", "q35"]))
         self.assertContains(response, "This host has no network for the VM: add one on its Networks page.")
+        # a stopped network is shown and cannot be chosen: the VM would not start on it
+        conn.get_networks.return_value = ["default", "lab"]
+        conn.get_stopped_networks.return_value = ["lab"]
+        response = self.client.get(reverse("instances:create_instance", args=[compute.id, "x86_64", "q35"]))
+        self.assertContains(response, '<option value="lab" disabled>lab (stopped)</option>', html=True)
+        self.assertContains(response, '<option value="default">default</option>', html=True)
 
     @patch("instances.views.wvmCreate")
     def test_a_virt_vm_is_offered_virtio_video(self, connection_class):

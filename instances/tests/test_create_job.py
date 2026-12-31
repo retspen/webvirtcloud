@@ -228,6 +228,15 @@ class CreateJobTestCase(TransactionTestCase):
         with self.assertRaisesMessage(libvirt.libvirtError, "This host has no network default"):
             CreateInstance().precheck(op, None)
 
+    def test_a_network_stopped_while_queued_is_refused(self):
+        response = self.client.post(f"/api/v1/computes/{self.compute.pk}/instances/create/x86_64/q35/",
+                                    BODY, content_type="application/json")
+        self.assertEqual(response.status_code, 202)
+        self.conn.check_started.side_effect = libvirt.libvirtError("Network default is stopped")
+        with self.assertRaisesMessage(libvirt.libvirtError, "Network default is stopped"):
+            CreateInstance().precheck(Operation.objects.get(), None)
+        self.conn.check_started.assert_called_with("default")
+
     def test_a_network_card_without_a_network_is_refused(self):
         # else the VM would be defined with <source network=''/> once its disks are made
         url = f"/api/v1/computes/{self.compute.pk}/instances/create/x86_64/q35/"

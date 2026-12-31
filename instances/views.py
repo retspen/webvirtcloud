@@ -386,6 +386,7 @@ def _instance_page(request, pk, instance, compute):
     cdrom_buses = cdrom_bus_choices(instance)
     tpm_support = bool(instance.proxy.get_tpm_model(instance.arch, instance.machine))
     networks_host = sorted(instance.proxy.get_networks())
+    networks_stopped = instance.proxy.get_stopped_networks()
     interfaces_host = sorted(instance.proxy.get_ifaces())
     nwfilters_host = instance.proxy.get_nwfilters()
     storages_host = sorted(instance.proxy.get_storages(True))
@@ -461,6 +462,7 @@ def _instance_page(request, pk, instance, compute):
         "cdrom_buses": cdrom_buses,
         "tpm_support": tpm_support,
         "networks_host": networks_host,
+        "networks_stopped": networks_stopped,
         "interfaces_host": interfaces_host,
         "nwfilters_host": nwfilters_host,
         "storages_host": storages_host,
@@ -3015,6 +3017,7 @@ def create_instance(request, compute_id, arch, machine):
             "default_bus": app_settings.INSTANCE_VOLUME_DEFAULT_BUS,
             "cdrom_buses": [bus for bus in disk_buses if bus in CDROM_BUSES],
             "networks": networks,
+            "networks_stopped": conn.get_stopped_networks(),
             "nwfilters": conn.get_nwfilters(),
             "net_models_host": conn.get_network_models(arch),
             "storages": storages,

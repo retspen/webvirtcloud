@@ -13432,3 +13432,13 @@ msgstr "%(compute)s üzerinde %(arch)s VM çalışmaz"
 msgid "%(compute)s runs %(arch)s VMs only emulated, without KVM"
 msgstr ""
 "%(compute)s üzerinde %(arch)s VM yalnızca KVM olmadan, emülasyonla çalışır"
+
+#: instances/templates/add_instance_network_block.html
+#, python-format
+msgid "%(c_net)s (stopped)"
+msgstr "%(c_net)s (durdurulmuş)"
+
+#: vrtManager/connection.py
+#, python-format
+msgid "Network %(name)s is stopped: start it on the host's Networks page"
+msgstr "%(name)s ağı durdurulmuş: sunucunun Ağlar sayfasından başlatın"

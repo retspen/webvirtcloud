@@ -879,6 +879,8 @@ def _check_networks(conn, data):
         raise util.OperationError(_("Each network card needs a network"))
     for network in sorted(set(networks) - set(conn.get_networks())):
         raise util.OperationError(_("This host has no network %(name)s"), name=network)
+    for network in networks:
+        conn.check_started(network)
     if data["nwfilter"] and data["nwfilter"] not in conn.get_nwfilters():
         raise util.OperationError(_("This host has no network filter %(name)s"), name=data["nwfilter"])
 
